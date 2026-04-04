@@ -50,3 +50,7 @@ The generator uses specific algorithms for "Boxing Combo" modes to prevent unrea
 
 ### Hotkey Logic
 The interface is non-blocking. The timer continues to track intervals even while the user is interacting with manual controls, provided the "Pause" mode is not engaged.
+
+## License
+
+This project is for personal use and educational purposes.
