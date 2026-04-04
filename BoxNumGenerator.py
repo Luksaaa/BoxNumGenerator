@@ -7,7 +7,7 @@ import sys
 # ---------- REFRESH TIMES ----------
 
 REFRESH_TIME_NORMAL = 10
-REFRESH_TIME_COMBO = 14
+REFRESH_TIME_COMBO = 12
 REFRESH_TIME_DEF_COMMON = 18
 REFRESH_TIME_DEF_ALL = 22
 
@@ -40,6 +40,23 @@ ALL_DEF_CUES = [
     "Slip & Counter", "Roll & Fire",
     "Block & Counter", "Parry & Jab", "Catch & Cross"
 ]
+
+# ---------- UI ----------
+
+def print_header():
+    import os
+    os.system('cls' if os.name == 'nt' else 'clear')
+    print("\n" + "="*40)
+    print("      BOXING TRAINING GENERATOR")
+    print("="*40)
+    print(f"  MODE: {MODE} | REFRESH RATE: {REFRESH_TIME}s")
+    print("-" * 40)
+    print("  1 - NORMAL (Random Punches)")
+    print("  2 - COMBO (Realistic Boxing)")
+    print("  3 - COMBO + DEF (Common Coach Cues)")
+    print("  4 - COMBO + DEF (ALL Tactical Cues)")
+    print("-" * 40)
+    print("\n")
 
 # ---------- GENERATORS ----------
 
@@ -88,27 +105,29 @@ def print_combo():
 
         if MODE == 2:
             combo = generate_komb_combo()
-            print_block("COMBO", combo)
+            print_block("BOXING COMBO", combo)
             return
 
         combo1 = generate_komb_combo()
         combo2 = generate_komb_combo()
         cue = generate_def_cue()
 
-        line = f"{' - '.join(map(str, combo1))}  {cue}  -  {' - '.join(map(str, combo2))}"
+        line = f"{' - '.join(map(str, combo1))}  [ {cue} ]  {' - '.join(map(str, combo2))}"
 
-        print("\n==============================")
-        print(" COMBO:")
-        print(" ", line)
-        print("==============================")
-        print("[ENTER] New  |  [SPACE] Pause  |  [ESC] Stop")
+        print("\n" + "-"*40)
+        print(" > NEW COMBINATION:")
+        print("  ", line)
+        print("-"*40)
+        print(" [ENTER] New | [SPACE] Pause | [T] Time | [C] Clear | [ESC] Stop")
+        print("\n")
 
 def print_block(title, combo):
-    print("\n==============================")
-    print(f" {title}:")
-    print(" ", " - ".join(map(str, combo)))
-    print("==============================")
-    print("[ENTER] New  |  [SPACE] Pause  |  [ESC] Stop")
+    print("\n" + "-"*40)
+    print(f" > {title}:")
+    print("  ", " - ".join(map(str, combo)))
+    print("-"*40)
+    print(" [ENTER] New | [SPACE] Pause | [T] Time | [C] Clear | [ESC] Stop")
+    print("\n")
 
 # ---------- THREADS ----------
 
@@ -117,13 +136,18 @@ def timer_loop():
     while running:
         for _ in range(REFRESH_TIME):
             time.sleep(1)
-            if not running or paused:
+            if not running:
+                return
+            if paused:
                 break
+        
         if running and not paused:
             print_combo()
+        elif running and paused:
+            time.sleep(0.5) # Anti-busy-wait
 
 def keyboard_loop():
-    global paused, running
+    global paused, running, REFRESH_TIME
     while running:
         if msvcrt.kbhit():
             key = msvcrt.getch()
@@ -136,6 +160,21 @@ def keyboard_loop():
                     paused = not paused
                     print(f"\n--- {'PAUSED' if paused else 'RESUMED'} ---")
 
+            elif key.lower() == b't':
+                with lock:
+                    paused = True
+                while True:
+                    new_t = input("\n" + " "*10 + f"New time (s) [Earlier: {REFRESH_TIME}s]: ").strip()
+                    if new_t.isdigit() and int(new_t) >= 3:
+                        REFRESH_TIME = int(new_t)
+                        break
+                with lock:
+                    paused = False
+
+            elif key.lower() == b'c':
+                print_header()
+                print("\n(Screen Cleared)")
+
             elif key == b'\x1b':
                 with lock:
                     running = False
@@ -146,12 +185,7 @@ def keyboard_loop():
 # ---------- MODE SELECTION ----------
 
 def select_mode():
-    print("\nBOXING TRAINING GENERATOR")
-    print("-------------------------")
-    print("1 - NORMAL (random)")
-    print("2 - COMBO (real boxing)")
-    print("3 - COMBO + DEF (common 7 coach cues)")
-    print("4 - COMBO + DEF (ALL defensive cues)")
+    print_header()
 
     while True:
         choice = input("Select mode (1-4): ").strip()
@@ -167,13 +201,31 @@ def main():
         MODE = select_mode()
 
         if MODE == 1:
-            REFRESH_TIME = REFRESH_TIME_NORMAL
+            default_time = REFRESH_TIME_NORMAL
         elif MODE == 2:
-            REFRESH_TIME = REFRESH_TIME_COMBO
+            default_time = REFRESH_TIME_COMBO
         elif MODE == 3:
-            REFRESH_TIME = REFRESH_TIME_DEF_COMMON
+            default_time = REFRESH_TIME_DEF_COMMON
         elif MODE == 4:
-            REFRESH_TIME = REFRESH_TIME_DEF_ALL
+            default_time = REFRESH_TIME_DEF_ALL
+
+        # Flush keyboard buffer before asking for time
+        import msvcrt
+        while msvcrt.kbhit():
+            msvcrt.getch()
+
+        while True:
+            time_choice = input(f"Enter refresh time (Optimal: {default_time}s): ").strip()
+            if time_choice.isdigit():
+                val = int(time_choice)
+                if val >= 3:
+                    REFRESH_TIME = val
+                    break
+            time.sleep(0.1) # Small delay to prevent terminal flood
+
+        # Final flush before starting threads
+        while msvcrt.kbhit():
+            msvcrt.getch()
 
         running = True
         paused = False
